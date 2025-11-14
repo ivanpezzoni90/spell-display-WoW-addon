@@ -1,0 +1,8 @@
+## Interface: 100207
+## Interface-Retail: 100207
+## Interface-Classic: 11503
+## Title: Spell Display
+## Notes: Shows a configurable set of spell icons with manual mouseover labels.
+## Author: Ivan Pezzoni
+## SavedVariablesPerCharacter: SpellDisplayCharacterConfig
+SpellDisplay.lua
