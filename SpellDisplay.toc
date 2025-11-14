@@ -4,5 +4,6 @@
 ## Title: Spell Display
 ## Notes: Shows a configurable set of spell icons with manual mouseover labels.
 ## Author: Ivan Pezzoni
+## Version: 0.1.0
 ## SavedVariablesPerCharacter: SpellDisplayCharacterConfig
 SpellDisplay.lua

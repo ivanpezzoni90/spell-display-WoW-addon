@@ -1,23 +1,12 @@
 local addonName = ... or "SpellDisplay"
 
---[[ 
-    DEFAULT_CONFIG is intentionally simple so you can edit the spells,
-    icons, and mouseover text directly in Lua for now. Each entry in
-    spells can use a spellID, a spell name, or a custom icon texture path/fileID.
-    Example:
-    {
-        spellID = 2061,       -- Flash Heal
-        label = "LC",         -- Text shown inside the icon (ex: Left Click)
-        icon = 135907,        -- Optional manual icon fileID/path
-        note = "Flash Heal"   -- Optional tooltip text when mouseover
-    }
-]]
 local DEFAULT_CONFIG = {
     locked = false, -- When false, the anchor can be dragged with the left mouse button.
     iconSize = 44,
     spacing = 6,
     labelSize = 16,
     labelOffset = 0,
+    hidden = false,
     anchor = {
         point = "CENTER",
         relativeTo = "UIParent",
@@ -26,8 +15,8 @@ local DEFAULT_CONFIG = {
         y = -120,
     },
     spells = {
-        { spellID = 2061, label = "LC", note = "Flash Heal" },           -- Flash Heal
-        { spellID = 17, label = "RC", note = "Power Word: Shield" },     -- Power Word: Shield
+        { spellID = 2061, label = "Left", note = "Flash Heal" },           -- Flash Heal
+        { spellID = 17, label = "Right", note = "Power Word: Shield" },     -- Power Word: Shield
     },
     minimap = {
         hide = false,
@@ -71,6 +60,9 @@ local function EnsureConfig()
     end
     if cfg.labelOffset == nil then
         cfg.labelOffset = DEFAULT_CONFIG.labelOffset
+    end
+    if cfg.hidden == nil then
+        cfg.hidden = DEFAULT_CONFIG.hidden
     end
 
     cfg.anchor = cfg.anchor or CopyTable(DEFAULT_CONFIG.anchor)
@@ -117,6 +109,14 @@ local function UpdateConfigFrameState()
             configFrame.lockButton:SetText("Unlock Frame")
         else
             configFrame.lockButton:SetText("Lock Frame")
+        end
+    end
+
+    if configFrame.visibilityButton then
+        if SpellDisplayConfig.hidden then
+            configFrame.visibilityButton:SetText("Show Display")
+        else
+            configFrame.visibilityButton:SetText("Hide Display")
         end
     end
 end
@@ -445,7 +445,6 @@ local function InitializeContainer(cfg)
     dragLabel:SetPoint("BOTTOM", container, "TOP", 0, 4)
     dragLabel:SetText("SpellDisplay")
     dragLabel:Hide()
-
     lockButton = CreateFrame("Button", addonName .. "LockButton", container, "UIPanelButtonTemplate")
     lockButton:SetSize(56, 20)
     lockButton:SetPoint("TOP", container, "BOTTOM", 0, -8)
@@ -507,7 +506,7 @@ local function EnsureConfigFrame()
     end
 
     configFrame = CreateFrame("Frame", addonName .. "ConfigFrame", UIParent, "BasicFrameTemplateWithInset")
-    configFrame:SetSize(420, 460)
+    configFrame:SetSize(600, 600)
     configFrame:SetPoint("CENTER")
     configFrame:SetFrameStrata("DIALOG")
     configFrame:Hide()
@@ -517,20 +516,27 @@ local function EnsureConfigFrame()
     configFrame.title:SetText("SpellDisplay")
 
     configFrame.lockButton = CreateFrame("Button", nil, configFrame, "UIPanelButtonTemplate")
-    configFrame.lockButton:SetSize(150, 26)
+    configFrame.lockButton:SetSize(150, 24)
     configFrame.lockButton:SetPoint("TOPLEFT", 20, -34)
     configFrame.lockButton:SetMotionScriptsWhileDisabled(true)
     configFrame.lockButton:SetScript("OnClick", function()
         SpellDisplay:SetLocked(not SpellDisplayConfig.locked)
     end)
 
+    configFrame.visibilityButton = CreateFrame("Button", nil, configFrame, "UIPanelButtonTemplate")
+    configFrame.visibilityButton:SetSize(150, 24)
+    configFrame.visibilityButton:SetPoint("LEFT", configFrame.lockButton, "RIGHT", 12, 0)
+    configFrame.visibilityButton:SetScript("OnClick", function()
+        SpellDisplay:ToggleVisibility()
+    end)
+
     local function CreateSlider(name, label, minVal, maxVal, step, formatter, onChanged, anchorFrame, offsetY)
         local slider = CreateFrame("Slider", name, configFrame, "OptionsSliderTemplate")
-        slider:SetWidth(300)
+        slider:SetWidth(360)
         if anchorFrame then
             slider:SetPoint("TOPLEFT", anchorFrame, "BOTTOMLEFT", 0, offsetY or -20)
         else
-            slider:SetPoint("TOPLEFT", configFrame.lockButton, "BOTTOMLEFT", 0, -8)
+            slider:SetPoint("TOPLEFT", configFrame.lockButton, "BOTTOMLEFT", 0, -14)
         end
         slider:SetMinMaxValues(minVal, maxVal)
         slider:SetValueStep(step or 1)
@@ -603,7 +609,7 @@ local function EnsureConfigFrame()
     )
 
     configFrame.nameHeader = configFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    configFrame.nameHeader:SetPoint("TOPLEFT", configFrame.labelOffsetSlider, "BOTTOMLEFT", 2, -24)
+configFrame.nameHeader:SetPoint("TOPLEFT", configFrame.labelOffsetSlider, "BOTTOMLEFT", 2, -24)
     configFrame.nameHeader:SetText("Spell Name or ID")
 
     configFrame.labelHeader = configFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -667,9 +673,9 @@ local function MinimapButton_UpdatePosition(cfg)
 
     local angle = math.rad(cfg.minimap.angle or DEFAULT_CONFIG.minimap.angle)
     local baseRadius = Minimap:GetWidth() / 2
-    local iconRadius = minimapButton:GetWidth() / 2
+    local edgeRadius = minimapButton:GetWidth() / 2
     local offset = cfg.minimap.radius or 0
-    local radius = baseRadius + iconRadius - 2 + offset
+    local radius = baseRadius + edgeRadius + offset
     local cos = math.cos(angle)
     local sin = math.sin(angle)
 
@@ -707,26 +713,27 @@ local function CreateMinimapButton(cfg)
     end
 
     minimapButton = CreateFrame("Button", addonName .. "MinimapButton", Minimap)
-    minimapButton:SetSize(24, 24)
+    minimapButton:SetSize(28, 28)
     minimapButton:SetFrameStrata("MEDIUM")
     minimapButton:SetClampedToScreen(true)
 
     local icon = minimapButton:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(135932) -- spell/fire icon
-    icon:SetAllPoints(minimapButton)
-    icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
+    icon:SetTexture(135907) -- Flash Heal icon
+    icon:SetSize(24, 24)
+    icon:SetPoint("CENTER")
+    icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
     minimapButton.icon = icon
 
-    if minimapButton.SetMask then
+    if icon.AddMaskTexture then
         local mask = minimapButton:CreateMaskTexture(nil, "BACKGROUND")
-        mask:SetTexture(136430, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") -- circular mask
+        mask:SetTexture("Interface\\Buttons\\WHITE8X8")
         mask:SetAllPoints(minimapButton)
         icon:AddMaskTexture(mask)
         minimapButton.mask = mask
     end
 
     local highlight = minimapButton:CreateTexture(nil, "HIGHLIGHT")
-    highlight:SetColorTexture(1, 1, 1, 0.25)
+    highlight:SetColorTexture(1, 1, 1, 0.2)
     highlight:SetAllPoints(minimapButton)
 
     minimapButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -898,9 +905,15 @@ function SpellDisplay:Refresh()
         InitializeContainer(cfg)
     end
 
-    ApplyAnchor(cfg)
-    LayoutIcons(cfg)
-    UpdateDragOverlay(cfg)
+    if cfg.hidden then
+        container:Hide()
+    else
+        container:Show()
+        ApplyAnchor(cfg)
+        LayoutIcons(cfg)
+        UpdateDragOverlay(cfg)
+    end
+
     SpellDisplay:UpdateMinimapButton()
 end
 
@@ -915,6 +928,18 @@ function SpellDisplay:SetLocked(state)
     local cfg = EnsureConfig()
     cfg.locked = state and true or false
     UpdateDragOverlay(cfg)
+    UpdateConfigFrameState()
+end
+
+function SpellDisplay:ToggleVisibility()
+    local cfg = EnsureConfig()
+    cfg.hidden = not cfg.hidden
+    if cfg.hidden then
+        container:Hide()
+    else
+        container:Show()
+        self:Refresh()
+    end
     UpdateConfigFrameState()
 end
 
